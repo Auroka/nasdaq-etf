@@ -1,0 +1,91 @@
+{
+  "date": "2026-11-25",
+  "etf_records": [
+    {
+      "trade_date": "2026-11-25",
+      "recorded_at": "2026-11-27 15:57:35",
+      "code": "513100",
+      "name": "纳指ETF国泰",
+      "price": 2.049,
+      "daily_change": -0.038479587048334096,
+      "estimate": 1.7522,
+      "premium": 0.16938705627211492,
+      "source_ids": [
+        "sina_daily_kline",
+        "tencent_kline",
+        "eastmoney_fund_nav"
+      ],
+      "trend": null
+    },
+    {
+      "trade_date": "2026-11-25",
+      "recorded_at": "2026-11-27 15:57:35",
+      "code": "159501",
+      "name": "纳指ETF嘉实",
+      "price": 1.939,
+      "daily_change": -0.03676105315449574,
+      "estimate": 1.6459,
+      "premium": 0.17807886262834938,
+      "source_ids": [
+        "sina_daily_kline",
+        "tencent_kline",
+        "eastmoney_fund_nav"
+      ],
+      "trend": null
+    },
+    {
+      "trade_date": "2026-11-25",
+      "recorded_at": "2026-11-27 15:57:35",
+      "code": "159659",
+      "name": "纳斯达克100ETF招商",
+      "price": 2.181,
+      "daily_change": -0.034955752212389224,
+      "estimate": 1.8948,
+      "premium": 0.15104496516782784,
+      "source_ids": [
+        "sina_daily_kline",
+        "tencent_kline",
+        "eastmoney_fund_nav"
+      ],
+      "trend": null
+    }
+  ],
+  "benchmark_records": [
+    {
+      "track_date": "2026-11-26",
+      "recorded_at": "2026-11-27 15:57:35",
+      "symbol": "QQQ",
+      "name": "Invesco QQQ Trust",
+      "value": 633.93,
+      "daily_change": -0.00653502585801613,
+      "history_high": 759.66,
+      "drawdown": -0.16550825369244138,
+      "history_high_date": "2026-10-06",
+      "quote_date": "2026-11-25",
+      "unit": "USD",
+      "source_ids": [
+        "nasdaq_api_historical",
+        "sina_us_daily"
+      ],
+      "trend": null
+    },
+    {
+      "track_date": "2026-11-26",
+      "recorded_at": "2026-11-27 15:57:35",
+      "symbol": "NDX",
+      "name": "Nasdaq 100 Index",
+      "value": 26046.9,
+      "daily_change": -0.006380900100975806,
+      "history_high": 31224.69,
+      "drawdown": -0.16582358383702123,
+      "history_high_date": "2026-10-06",
+      "quote_date": "2026-11-25",
+      "unit": "points",
+      "source_ids": [
+        "nasdaq_api_historical",
+        "sina_us_daily"
+      ],
+      "trend": null
+    }
+  ]
+}
