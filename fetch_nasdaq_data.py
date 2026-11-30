@@ -11,6 +11,9 @@
    - ETF 收盘价：新浪日 K（主）+ 腾讯日 K（校验）+ 东财日 K（仲裁）
    - ETF 净值：东财官方净值（主）+ tinyright IOPV（校验）+ 指数推算（兜底）
    - QQQ/NDX：Nasdaq 官方历史（主）+ 新浪美股日 K（校验）+ 全历史最高收盘
+   - QQQ/NDX 兜底：Nasdaq 尚未发布某交易日时，改用「新浪美股 + 东财美股」双源，
+     两者相对偏差 ≤ US_FALLBACK_TOLERANCE 才写入，source_ids 会标记为这两个源
+     （即不再出现 nasdaq_api_historical，可据此识别降级记录）。
 
 时间规则（北京时间）
 --------------------
@@ -78,12 +81,21 @@ HEADERS_NASDAQ = {
     "Origin": "https://www.nasdaq.com",
     "Referer": "https://www.nasdaq.com/",
 }
+# 东财 push2his 会按域名限流，裸主域名被断连时改用编号子域名
+EASTMONEY_HIS_HOSTS = (
+    "1.push2his.eastmoney.com",
+    "63.push2his.eastmoney.com",
+    "push2his.eastmoney.com",
+)
 
 # 交叉校验容差
 PRICE_TOLERANCE = 0.0005          # ETF 收盘价，元
 US_PRICE_TOLERANCE = 0.01         # QQQ 价格
 US_INDEX_TOLERANCE = 0.5          # NDX 点位
 PREMIUM_AUDIT_TOLERANCE = 1e-3    # 历史记录里存在源端四舍五入，体检只报提示
+# Nasdaq 未发布时用「新浪 + 东财」双源兜底，两者相对偏差需在此范围内才认可
+US_FALLBACK_TOLERANCE = 0.001     # 0.1%，足以识别「纳指综合 vs 纳指100」这类错源
+US_FALLBACK_HISTORY_DAYS = 730    # 兜底源只需最近两年，历史最高仍以主源全历史为准
 
 
 class DataError(RuntimeError):
@@ -382,6 +394,51 @@ def fetch_us_history_sina(symbol: str) -> dict[date, float]:
     return series
 
 
+def fetch_us_history_eastmoney(secid: str, start: date, end: date) -> dict[date, float]:
+    """东财美股日 K（兜底源）。secid 形如 105.QQQ / 100.NDX100。
+
+    东财 push2his 会按域名做限流，裸主域名被断连时编号子域名往往还能用，
+    故按 hosts 顺序轮换；同时刻意走 HTTP（该域名 HTTPS 在部分网络下会断连）。
+    """
+    path = (
+        "/api/qt/stock/kline/get"
+        f"?secid={quote(secid, safe='.')}&fields1=f1,f2,f3"
+        "&fields2=f51,f52,f53&klt=101&fqt=1&lmt=9999"
+        f"&beg={start.strftime('%Y%m%d')}&end={end.strftime('%Y%m%d')}"
+    )
+    payload = None
+    errors: list[str] = []
+    for host in EASTMONEY_HIS_HOSTS:
+        try:
+            payload = json.loads(
+                http_text(
+                    f"http://{host}{path}",
+                    headers=HEADERS_EASTMONEY,
+                    timeout=25,
+                    retries=2,
+                )
+            )
+            break
+        except (DataError, json.JSONDecodeError) as exc:
+            errors.append(f"{host} :: {exc}")
+    if payload is None:
+        raise DataError("东财美股日 K 所有域名均不可用：" + "；".join(errors))
+
+    klines = ((payload.get("data") or {}).get("klines")) or []
+    series: dict[date, float] = {}
+    for line in klines:
+        parts = str(line).split(",")
+        if len(parts) < 3:
+            continue
+        try:
+            series[date.fromisoformat(parts[0])] = float(parts[2])
+        except (ValueError, TypeError):
+            continue
+    if not series:
+        raise DataError(f"{secid} 东财美股日 K 为空")
+    return series
+
+
 # ---------------------------------------------------------------------------
 # 日历与计划
 # ---------------------------------------------------------------------------
@@ -601,8 +658,17 @@ class MarketContext:
     cn_tencent: dict[str, dict[date, Bar]]
     us_nasdaq: dict[str, dict[date, float]]
     us_sina: dict[str, dict[date, float]]
+    us_eastmoney: dict[str, dict[date, float]]
     cn_days: list[date]
     us_days: list[date]
+
+    def us_merged(self, symbol: str) -> dict[date, float]:
+        """主源优先、兜底源补缺的合并序列，用于涨幅/回撤/指数推算。"""
+        merged: dict[date, float] = {}
+        merged.update(self.us_eastmoney.get(symbol) or {})
+        merged.update(self.us_sina.get(symbol) or {})
+        merged.update(self.us_nasdaq.get(symbol) or {})
+        return merged
 
 
 @dataclass
@@ -635,13 +701,16 @@ def build_etf_rows(targets: list[date], ctx: FetchContext, now: datetime) -> lis
                 raise DataError(f"{code} {trade_day} 前一交易日 {previous_day} 无收盘价")
             daily_change = close / previous_close.close - 1
 
+            index_series = ctx.us_merged("NDX") or ctx.us_merged(
+                next(iter(ctx.us_nasdaq))
+            )
             estimate, nav_source, nav_day = resolve_estimate(
                 code,
                 trade_day,
                 ctx.cn_days,
                 ctx.nav_history[code],
                 ctx.tiny,
-                ctx.us_nasdaq.get("NDX") or next(iter(ctx.us_nasdaq.values())),
+                index_series,
             )
             premium = close / estimate - 1
 
@@ -678,28 +747,52 @@ def build_benchmark_rows(targets: list[date], ctx: FetchContext, now: datetime) 
             symbol = item["symbol"]
             primary = ctx.us_nasdaq[symbol]
             secondary = ctx.us_sina[symbol]
-            if quote_day not in primary:
-                raise DataError(f"{symbol} 缺少 {quote_day} 收盘价（Nasdaq）")
+            tertiary = ctx.us_eastmoney[symbol]
+            merged = ctx.us_merged(symbol)
 
-            close = primary[quote_day]
-            if quote_day in secondary:
-                tolerance = US_PRICE_TOLERANCE if symbol == "QQQ" else US_INDEX_TOLERANCE
-                if abs(secondary[quote_day] - close) > tolerance:
-                    raise DataError(
-                        f"{symbol} {quote_day} 两源不一致：Nasdaq {close} / 新浪 {secondary[quote_day]}"
-                    )
-                sources = ["nasdaq_api_historical", "sina_us_daily"]
-            else:
+            if quote_day in primary:
+                close = primary[quote_day]
                 sources = ["nasdaq_api_historical"]
+                if quote_day in secondary:
+                    tolerance = US_PRICE_TOLERANCE if symbol == "QQQ" else US_INDEX_TOLERANCE
+                    if abs(secondary[quote_day] - close) > tolerance:
+                        raise DataError(
+                            f"{symbol} {quote_day} 两源不一致：Nasdaq {close} / 新浪 {secondary[quote_day]}"
+                        )
+                    sources.append("sina_us_daily")
+                elif quote_day in tertiary:
+                    verify_us_fallback(symbol, quote_day, close, tertiary[quote_day], "东财")
+                    sources.append("eastmoney_us_kline")
+            elif quote_day in secondary and quote_day in tertiary:
+                # Nasdaq 尚未发布该交易日：新浪 + 东财双源一致才认可
+                close = secondary[quote_day]
+                verify_us_fallback(symbol, quote_day, close, tertiary[quote_day], "东财")
+                sources = ["sina_us_daily", "eastmoney_us_kline"]
+                log(
+                    f"  [兜底] {symbol} {quote_day} Nasdaq 未发布，改用新浪 {close}"
+                    f"（东财 {tertiary[quote_day]} 一致）"
+                )
+            else:
+                detail = "、".join(
+                    name
+                    for name, series in (("Nasdaq", primary), ("新浪", secondary), ("东财", tertiary))
+                    if quote_day in series
+                ) or "无任何来源"
+                raise DataError(
+                    f"{symbol} {quote_day} 收盘价无法确认（现有来源：{detail}；"
+                    "兜底需新浪与东财同时可用）"
+                )
 
-            days = sorted(primary)
-            index = days.index(quote_day)
+            days = sorted(merged)
+            try:
+                index = days.index(quote_day)
+            except ValueError:
+                raise DataError(f"{symbol} {quote_day} 不在合并序列中，无法计算涨幅") from None
             if index == 0:
                 raise DataError(f"{symbol} {quote_day} 缺少前一日收盘，无法计算涨幅")
-            daily_change = close / primary[days[index - 1]] - 1
+            daily_change = close / merged[days[index - 1]] - 1
 
-            candidates = [(day, value) for day, value in primary.items() if day <= quote_day]
-            candidates += [(day, value) for day, value in secondary.items() if day <= quote_day]
+            candidates = [(day, value) for day, value in merged.items() if day <= quote_day]
             high_day, high_value = max(candidates, key=lambda pair: pair[1])
             if high_value < close:
                 high_day, high_value = quote_day, close
@@ -728,6 +821,17 @@ def build_benchmark_rows(targets: list[date], ctx: FetchContext, now: datetime) 
         if ndx_change is not None and abs(change - ndx_change) > 0.015:
             log(f"  [提示] {quote_day} QQQ({change:+.2%}) 与 NDX({ndx_change:+.2%}) 涨幅差异偏大，请留意")
     return rows
+
+
+def verify_us_fallback(symbol: str, day: date, value: float, other: float, other_name: str) -> None:
+    """兜底源之间的一致性检查，防止「纳指综合当纳指100」这类错源被写入。"""
+    if value <= 0 or other <= 0:
+        raise DataError(f"{symbol} {day} 兜底源价格异常：{value} / {other_name} {other}")
+    if abs(other / value - 1) > US_FALLBACK_TOLERANCE:
+        raise DataError(
+            f"{symbol} {day} 兜底源不一致：新浪 {value} / {other_name} {other}"
+            f"（偏差 {abs(other / value - 1):.2%} 超出 {US_FALLBACK_TOLERANCE:.1%}）"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -968,8 +1072,25 @@ def build_market_context(config: dict, now: datetime) -> MarketContext:
         )
         for item in benchmarks(config)
     }
-    # 美股日历：取所有基准标的都有数据的交易日（QQQ 历史比 NDX 短，取交集更稳）
-    day_sets = [set(series) for series in us_nasdaq.values() if series]
+    us_eastmoney = {
+        item["symbol"]: optional_source(
+            f"{item['symbol']} 东财美股日 K",
+            lambda i=item: fetch_us_history_eastmoney(
+                i["eastmoney_secid"],
+                now.date() - timedelta(days=US_FALLBACK_HISTORY_DAYS),
+                now.date(),
+            ),
+            {},
+        )
+        for item in benchmarks(config)
+        if item.get("eastmoney_secid")
+    }
+    # 美股日历：取所有基准标的都「已知」的交易日（QQQ 历史比 NDX 短，取交集更稳）。
+    # 「已知」= Nasdaq 有该日，或新浪与东财两个兜底源同时有该日（防止单源伪交易日）。
+    day_sets = []
+    for symbol, series in us_nasdaq.items():
+        confirmed = set(us_sina.get(symbol) or {}) & set(us_eastmoney.get(symbol) or {})
+        day_sets.append(set(series) | confirmed)
     us_days = sorted(set.intersection(*day_sets)) if day_sets else []
     if not us_days:
         raise DataError("无法建立美股交易日历（Nasdaq 历史行情为空）")
@@ -980,6 +1101,7 @@ def build_market_context(config: dict, now: datetime) -> MarketContext:
         cn_tencent=cn_tencent,
         us_nasdaq=us_nasdaq,
         us_sina=us_sina,
+        us_eastmoney=us_eastmoney,
         cn_days=cn_days,
         us_days=us_days,
     )
@@ -997,6 +1119,7 @@ def with_nav_data(market: MarketContext, nav_start: date, now: datetime) -> Fetc
         cn_tencent=market.cn_tencent,
         us_nasdaq=market.us_nasdaq,
         us_sina=market.us_sina,
+        us_eastmoney=market.us_eastmoney,
         cn_days=market.cn_days,
         us_days=market.us_days,
         nav_history=nav_history,

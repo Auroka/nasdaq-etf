@@ -67,10 +67,18 @@
     {
       "id": "sina_us_daily",
       "name": "新浪财经美股日 K 线",
-      "purpose": "【校验源】QQQ / NDX 收盘价二次校验（NDX 使用 .NDX）",
+      "purpose": "【校验/兜底源】QQQ / NDX 收盘价二次校验；Nasdaq 尚未发布某交易日时作为兜底主值（NDX 使用 .NDX）",
       "url_template": "https://stock.finance.sina.com.cn/usstock/api/jsonp.php/var%20_x=/US_MinKService.getDailyK?symbol={symbol}&___qn=3",
       "enabled": true,
       "status": "active"
+    },
+    {
+      "id": "eastmoney_us_kline",
+      "name": "东方财富美股日 K 线",
+      "purpose": "【兜底校验源】Nasdaq 未发布时与新浪美股交叉验证，两者偏差 ≤0.1% 才写入；NDX 必须用 100.NDX100（100.NDX 是纳指综合指数）",
+      "url_template": "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid={secid}&fields1=f1,f2,f3&fields2=f51,f52,f53&klt=101&fqt=1&beg={beg}&end={end}",
+      "enabled": true,
+      "status": "standby"
     },
     {
       "id": "eastmoney_quote",
@@ -159,7 +167,8 @@
       "nasdaq_symbol": "QQQ",
       "nasdaq_assetclass": "etf",
       "unit": "USD",
-      "sina_symbol": "QQQ"
+      "sina_symbol": "QQQ",
+      "eastmoney_secid": "105.QQQ"
     },
     {
       "symbol": "NDX",
@@ -168,7 +177,8 @@
       "nasdaq_symbol": "NDX",
       "nasdaq_assetclass": "index",
       "unit": "points",
-      "sina_symbol": ".NDX"
+      "sina_symbol": ".NDX",
+      "eastmoney_secid": "100.NDX100"
     }
   ]
 }
