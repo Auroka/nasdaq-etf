@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-01",
+  "etf_records": [
+    {
+      "trade_date": "2026-12-01",
+      "recorded_at": "2026-12-01 16:19:51",
+      "code": "513100",
+      "name": "纳指ETF国泰",
+      "price": 2.176,
+      "daily_change": 0.00647548566142464,
+      "estimate": 1.8079813520067625,
+      "premium": 0.20355223663383293,
+      "source_ids": [
+        "sina_daily_kline",
+        "tencent_kline",
+        "tinyright_t1"
+      ],
+      "trend": null
+    },
+    {
+      "trade_date": "2026-12-01",
+      "recorded_at": "2026-12-01 16:19:51",
+      "code": "159501",
+      "name": "纳指ETF嘉实",
+      "price": 2.029,
+      "daily_change": -0.005879470847623747,
+      "estimate": 1.6985018627887865,
+      "premium": 0.19458214586150957,
+      "source_ids": [
+        "sina_daily_kline",
+        "tencent_kline",
+        "tinyright_t1"
+      ],
+      "trend": null
+    },
+    {
+      "trade_date": "2026-12-01",
+      "recorded_at": "2026-12-01 16:19:51",
+      "code": "159659",
+      "name": "纳斯达克100ETF招商",
+      "price": 2.302,
+      "daily_change": -0.004325259515570834,
+      "estimate": 1.9552368351917186,
+      "premium": 0.17735097793116195,
+      "source_ids": [
+        "sina_daily_kline",
+        "tencent_kline",
+        "tinyright_t1"
+      ],
+      "trend": null
+    }
+  ],
+  "benchmark_records": []
+}
