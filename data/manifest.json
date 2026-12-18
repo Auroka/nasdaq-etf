@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15 16:29:17",
+  "generated_at": "2026-12-18 17:17:05",
   "etfs": [
     {
       "code": "513100",
@@ -184,10 +184,28 @@
   ],
   "daily_files": [
     {
+      "date": "2026-12-18",
+      "file": "daily-records/2026/12/2026-12-18.json",
+      "etf_count": 3,
+      "benchmark_count": 0
+    },
+    {
+      "date": "2026-12-17",
+      "file": "daily-records/2026/12/2026-12-17.json",
+      "etf_count": 3,
+      "benchmark_count": 2
+    },
+    {
+      "date": "2026-12-16",
+      "file": "daily-records/2026/12/2026-12-16.json",
+      "etf_count": 3,
+      "benchmark_count": 2
+    },
+    {
       "date": "2026-12-15",
       "file": "daily-records/2026/12/2026-12-15.json",
       "etf_count": 3,
-      "benchmark_count": 0
+      "benchmark_count": 2
     },
     {
       "date": "2026-12-14",

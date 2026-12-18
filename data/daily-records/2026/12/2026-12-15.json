@@ -50,5 +50,42 @@
       "trend": null
     }
   ],
-  "benchmark_records": []
+  "benchmark_records": [
+    {
+      "track_date": "2026-12-16",
+      "recorded_at": "2026-12-18 17:16:41",
+      "symbol": "QQQ",
+      "name": "Invesco QQQ Trust",
+      "value": 626.53,
+      "daily_change": -0.008341247230136073,
+      "history_high": 759.66,
+      "drawdown": -0.1752494537029724,
+      "history_high_date": "2026-10-06",
+      "quote_date": "2026-12-15",
+      "unit": "USD",
+      "source_ids": [
+        "sina_us_daily",
+        "eastmoney_us_kline"
+      ],
+      "trend": null
+    },
+    {
+      "track_date": "2026-12-16",
+      "recorded_at": "2026-12-18 17:16:41",
+      "symbol": "NDX",
+      "name": "Nasdaq 100 Index",
+      "value": 25728.48,
+      "daily_change": -0.008598689176749219,
+      "history_high": 31224.47,
+      "drawdown": -0.17601547760458391,
+      "history_high_date": "2026-10-06",
+      "quote_date": "2026-12-15",
+      "unit": "points",
+      "source_ids": [
+        "sina_us_daily",
+        "eastmoney_us_kline"
+      ],
+      "trend": null
+    }
+  ]
 }

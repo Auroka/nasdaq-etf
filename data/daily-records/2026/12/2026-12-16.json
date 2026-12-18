@@ -1,0 +1,91 @@
+{
+  "date": "2026-12-16",
+  "etf_records": [
+    {
+      "trade_date": "2026-12-16",
+      "recorded_at": "2026-12-18 17:16:41",
+      "code": "513100",
+      "name": "纳指ETF国泰",
+      "price": 2.083,
+      "daily_change": -0.0033492822966505464,
+      "estimate": 1.7188,
+      "premium": 0.21189201768675825,
+      "source_ids": [
+        "sina_daily_kline",
+        "tencent_kline",
+        "eastmoney_fund_nav"
+      ],
+      "trend": null
+    },
+    {
+      "trade_date": "2026-12-16",
+      "recorded_at": "2026-12-18 17:16:41",
+      "code": "159501",
+      "name": "纳指ETF嘉实",
+      "price": 1.95,
+      "daily_change": -0.005102040816326481,
+      "estimate": 1.6145,
+      "premium": 0.2078042737689687,
+      "source_ids": [
+        "sina_daily_kline",
+        "tencent_kline",
+        "eastmoney_fund_nav"
+      ],
+      "trend": null
+    },
+    {
+      "trade_date": "2026-12-16",
+      "recorded_at": "2026-12-18 17:16:41",
+      "code": "159659",
+      "name": "纳斯达克100ETF招商",
+      "price": 2.226,
+      "daily_change": -0.0031347962382445305,
+      "estimate": 1.859,
+      "premium": 0.1974179666487359,
+      "source_ids": [
+        "sina_daily_kline",
+        "tencent_kline",
+        "eastmoney_fund_nav"
+      ],
+      "trend": null
+    }
+  ],
+  "benchmark_records": [
+    {
+      "track_date": "2026-12-17",
+      "recorded_at": "2026-12-18 17:16:41",
+      "symbol": "QQQ",
+      "name": "Invesco QQQ Trust",
+      "value": 638.94,
+      "daily_change": 0.019807511212551754,
+      "history_high": 759.66,
+      "drawdown": -0.15891319800963577,
+      "history_high_date": "2026-10-06",
+      "quote_date": "2026-12-16",
+      "unit": "USD",
+      "source_ids": [
+        "sina_us_daily",
+        "eastmoney_us_kline"
+      ],
+      "trend": null
+    },
+    {
+      "track_date": "2026-12-17",
+      "recorded_at": "2026-12-18 17:16:41",
+      "symbol": "NDX",
+      "name": "Nasdaq 100 Index",
+      "value": 26252.68,
+      "daily_change": 0.0203743089370223,
+      "history_high": 31224.47,
+      "drawdown": -0.1592273623859749,
+      "history_high_date": "2026-10-06",
+      "quote_date": "2026-12-16",
+      "unit": "points",
+      "source_ids": [
+        "sina_us_daily",
+        "eastmoney_us_kline"
+      ],
+      "trend": null
+    }
+  ]
+}
