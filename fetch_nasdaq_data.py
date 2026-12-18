@@ -81,6 +81,10 @@ HEADERS_NASDAQ = {
     "Origin": "https://www.nasdaq.com",
     "Referer": "https://www.nasdaq.com/",
 }
+# Nasdaq 官方接口在部分网络会被「黑洞」：TCP/TLS 能通，HTTP 请求却始终没有响应。
+# 主源整站不可用时要快速降级到新浪 + 东财，不能靠逐标的 5 次重试硬等（会把一次补数拖到 8 分钟以上）。
+NASDAQ_PROBE_URL = "https://api.nasdaq.com/api/quote/QQQ/info?assetclass=etf"
+NASDAQ_PROBE_TIMEOUT = 8
 # 东财 push2his 会按域名限流，裸主域名被断连时改用编号子域名
 EASTMONEY_HIS_HOSTS = (
     "1.push2his.eastmoney.com",
@@ -1037,6 +1041,31 @@ def optional_source(label: str, factory, default):
         return default
 
 
+def nasdaq_reachable() -> bool:
+    """Nasdaq 主源可用性预检：一次短超时请求即可判定整站是否可用。
+
+    命中「黑洞」（连得上、没响应）时 10 秒内放弃，把时间让给新浪 + 东财兜底；
+    可用时仍然按原有完整重试抓全历史。
+    """
+    try:
+        http_text(NASDAQ_PROBE_URL, headers=HEADERS_NASDAQ, retries=1, timeout=NASDAQ_PROBE_TIMEOUT)
+        return True
+    except DataError as exc:
+        log(f"  [降级] Nasdaq 官方接口无响应（{exc}），本次改用新浪 + 东财双源兜底")
+        return False
+
+
+def fetch_us_history_nasdaq_safe(
+    symbol: str, assetclass: str, start: date, end: date
+) -> dict[date, float]:
+    """主源失败不阻断：返回空序列，交给 build_benchmark_rows 里的兜底链路。"""
+    try:
+        return fetch_us_history_nasdaq(symbol, assetclass, start, end)
+    except DataError as exc:
+        log(f"  [降级] {symbol} Nasdaq 官方历史不可用（{exc}）；改用新浪 + 东财双源兜底")
+        return {}
+
+
 def build_market_context(config: dict, now: datetime) -> MarketContext:
     codes = etf_codes(config)
     log("[取数] A 股 ETF 日 K（新浪主源 / 腾讯校验）")
@@ -1055,12 +1084,18 @@ def build_market_context(config: dict, now: datetime) -> MarketContext:
     cn_days = sorted(calendar_days)
 
     log("[取数] QQQ / NDX 历史（Nasdaq 官方主源 / 新浪美股校验）")
+    # 先探一次主源，整站不可用就直接走兜底，避免逐标的各等一轮长重试
+    nasdaq_ok = nasdaq_reachable()
     us_nasdaq = {
-        item["symbol"]: fetch_us_history_nasdaq(
-            item.get("nasdaq_symbol") or item["symbol"],
-            item.get("nasdaq_assetclass") or "index",
-            date(1999, 1, 1),
-            now.date(),
+        item["symbol"]: (
+            fetch_us_history_nasdaq_safe(
+                item.get("nasdaq_symbol") or item["symbol"],
+                item.get("nasdaq_assetclass") or "index",
+                date(1999, 1, 1),
+                now.date(),
+            )
+            if nasdaq_ok
+            else {}
         )
         for item in benchmarks(config)
     }
